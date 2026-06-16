@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MyFreeStyle · RCS Voucher Prototype (iOS)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  :root {
+    --ios-blue: #007AFF;
+    --ios-blue-dark: #0A84FF;
+    --rcs-green: #34C759;
+    --gray-bubble: #E9E9EB;
+    --gold: #FFC72C;
+    --gold-text: #4A3500;
+    --page: #c9ccd3;
+    --screen: #FFFFFF;
+    --text-sec: #8A8A8E;
+    --hairline: rgba(60,60,67,0.18);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    background: var(--page);
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; padding: 28px 16px; color: #000;
+  }
+  .phone { width: 390px; background: #000; border-radius: 54px; padding: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }
+  .screen { background: var(--screen); border-radius: 44px; overflow: hidden; position: relative; height: 800px; }
+  .island { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 120px; height: 33px; background: #000; border-radius: 20px; z-index: 30; }
+
+  .views { display: flex; width: 200%; height: 100%; transition: transform .36s cubic-bezier(.2,.8,.2,1); }
+  .views.show-chat { transform: translateX(-50%); }
+  .view { width: 50%; height: 100%; display: flex; flex-direction: column; background: var(--screen); }
+
+  .statusbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 30px 6px; font-size: 15px; font-weight: 600; }
+  .statusbar .icons { display: flex; gap: 7px; align-items: center; font-size: 14px; }
+
+  .inbox-head { padding: 0 16px 6px; }
+  .ih-top { display: flex; justify-content: space-between; align-items: center; height: 30px; }
+  .ih-edit { color: var(--ios-blue); font-size: 16px; }
+  .ih-title { font-size: 32px; font-weight: 700; margin: 2px 0 10px; letter-spacing: -0.5px; }
+  .ih-search { background: #e6e6e8; border-radius: 10px; padding: 8px 12px; color: #8A8A8E; font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .inbox-list { flex: 1; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 11px 14px 11px 8px; cursor: pointer; position: relative; }
+  .row:active { background: #e8e8ea; }
+  .row::after { content: ''; position: absolute; left: 76px; right: 0; bottom: 0; border-bottom: 0.5px solid var(--hairline); }
+  .row:last-child::after { display: none; }
+  .row-lead { width: 16px; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
+  .row-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ios-blue); }
+  .row-avatar { width: 50px; height: 50px; border-radius: 50%; overflow: hidden; flex-shrink: 0; border: 0.5px solid var(--hairline); }
+  .row-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .row-avatar.initial { display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 500; color: #fff; border: none; }
+  .row-main { flex: 1; min-width: 0; }
+  .row-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .row-name { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 3px; white-space: nowrap; overflow: hidden; }
+  .row-name .verified { color: var(--ios-blue); font-size: 14px; }
+  .row-time { font-size: 13px; color: #8A8A8E; flex-shrink: 0; margin-left: 8px; display: flex; align-items: center; gap: 4px; }
+  .row-chev { font-size: 16px; color: #c4c4c6; }
+  .row-prev { font-size: 14px; color: #8A8A8E; line-height: 1.3; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .row.unread .row-name { font-weight: 700; }
+  .row.unread .row-prev { color: #2a2a2c; }
+
+  .nav { display: flex; flex-direction: column; align-items: center; padding: 4px 0 12px; border-bottom: 0.5px solid var(--hairline); position: relative; flex-shrink: 0; }
+  .nav .back { position: absolute; left: 14px; top: 4px; color: var(--ios-blue); font-size: 28px; line-height: 1; font-weight: 300; cursor: pointer; display: flex; align-items: center; }
+  .nav .back .uc { font-size: 13px; font-weight: 400; margin-left: 1px; }
+  .nav .info { position: absolute; right: 18px; top: 12px; color: var(--ios-blue); font-size: 20px; }
+  .avatar { width: 50px; height: 50px; border-radius: 50%; overflow: hidden; margin-bottom: 4px; border: 0.5px solid var(--hairline); }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .nav .name { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 3px; }
+  .nav .name .chev { color: var(--text-sec); font-size: 11px; }
+  .verified { color: var(--ios-blue); font-size: 13px; }
+  .nav .sub { font-size: 11px; color: var(--text-sec); margin-top: 1px; }
+  .thread { flex: 1; overflow-y: auto; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 10px; }
+  .stamp { text-align: center; font-size: 11px; color: var(--text-sec); margin: 4px 0; }
+  .stamp b { font-weight: 600; color: #6b6b70; }
+  .card { max-width: 86%; align-self: flex-start; background: #fff; border: 0.5px solid var(--hairline); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .card-media { width: 100%; display: block; }
+  .card .body { padding: 14px 16px; }
+  .body .t { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .body .d { font-size: 13px; color: #5b5b60; line-height: 1.45; }
+  .btns { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .btn-row { display: flex; gap: 8px; }
+  .chip { flex: 1; background: #fff; border: 0.5px solid var(--hairline); border-radius: 12px; padding: 10px; font-size: 13px; color: var(--ios-blue); cursor: pointer; font-family: inherit; font-weight: 500; }
+  .chip:active { background: #f2f2f7; }
+  .btn-wallet { width: 100%; background: #000; color: #fff; border: none; border-radius: 8px; padding: 11px; font-size: 15px; font-weight: 500; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .btn-wallet .apple { font-size: 18px; line-height: 1; }
+  .btn-wallet.added { background: #E7F8EC; color: #11823f; cursor: default; }
+  .recv { align-self: flex-start; max-width: 76%; background: var(--gray-bubble); color: #000; padding: 9px 14px; border-radius: 20px 20px 20px 6px; font-size: 15px; line-height: 1.35; }
+  .composer { display: flex; align-items: center; gap: 10px; padding: 10px 14px 6px; border-top: 0.5px solid var(--hairline); flex-shrink: 0; }
+  .composer .plus { color: var(--text-sec); font-size: 26px; font-weight: 300; }
+  .composer .field { flex: 1; border: 1px solid var(--hairline); border-radius: 18px; padding: 8px 14px; font-size: 14px; color: #9a9a9f; }
+  .composer .send { width: 28px; height: 28px; border-radius: 50%; background: var(--text-sec); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .home-ind { display: flex; justify-content: center; padding: 8px 0 10px; flex-shrink: 0; }
+  .home-ind span { width: 134px; height: 5px; background: #000; border-radius: 3px; }
+
+  .pk-modal { position: absolute; inset: 0; background: #1c1c1e; border-radius: 44px; z-index: 20; transform: translateY(100%); transition: transform .34s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; overflow: hidden; }
+  .pk-modal.show { transform: translateY(0); }
+  .pk-statusbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 30px 4px; font-size: 15px; font-weight: 600; color: #fff; }
+  .pk-statusbar .icons { display: flex; gap: 7px; font-size: 14px; }
+  .pk-nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; }
+  .pk-cancel { background: none; border: none; color: var(--ios-blue-dark); font-size: 17px; font-family: inherit; cursor: pointer; }
+  .pk-add { background: none; border: none; color: var(--ios-blue-dark); font-size: 17px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  .pk-passwrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 26px 40px; }
+  .pass-real { width: 100%; max-width: 290px; background: #FFD100; border-radius: 12px; padding: 16px 16px 14px; color: #1a1a1a; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+  .pr-head { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; }
+  .pr-logo { height: 32px; width: auto; object-fit: contain; }
+  .pr-head .pr-headfield { margin-left: auto; text-align: right; }
+  .pr-flabel { font-size: 9px; font-weight: 600; letter-spacing: 0.6px; color: rgba(0,0,0,0.55); text-transform: uppercase; }
+  .pr-fval { font-size: 13px; font-weight: 500; margin-top: 1px; }
+  .pr-primary { margin-bottom: 16px; }
+  .pr-pval { font-size: 21px; font-weight: 600; margin-top: 2px; }
+  .pr-fields { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .pr-fields > div { min-width: 0; }
+  .pr-barcode { background: #fff; border-radius: 8px; padding: 12px 10px 8px; margin-top: 4px; }
+  .bc { height: 52px; display: flex; align-items: stretch; gap: 1px; justify-content: center; }
+  .bc i { display: block; }
+  .bc-num { text-align: center; font-size: 12px; letter-spacing: 3px; color: #111; margin-top: 6px; font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+  .controls { display: flex; gap: 10px; }
+  .reset { background: #fff; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 10px; padding: 8px 18px; font-size: 13px; cursor: pointer; font-family: inherit; color: #333; }
+  .reset:active { background: #efeff4; }
+  .caption { font-size: 12px; color: #4a4a52; text-align: center; max-width: 380px; line-height: 1.5; }
+  .caption b { font-weight: 600; }
+</style>
+</head>
+<body>
+
+  <div class="phone">
+    <div class="screen">
+      <div class="island"></div>
+
+      <div class="views" id="views">
+
+        <div class="view view-inbox">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="icons"><span>&#9679;&#9679;&#9679;&#9679;&#9679;</span><span>&#128246;</span><span>&#128267;</span></span>
+          </div>
+          <div class="inbox-head">
+            <div class="ih-top">
+              <span class="ih-edit">Edit</span>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </div>
+            <div class="ih-title">Messages</div>
+            <div class="ih-search">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8A8E" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+              <span>Search</span>
+            </div>
+          </div>
+          <div class="inbox-list">
+
+            <div class="row unread" id="row-mfs">
+              <div class="row-lead"><span class="row-dot"></span></div>
+              <div class="row-avatar"><img src="MFS-Logo.png" alt=""></div>
+              <div class="row-main">
+                <div class="row-top">
+                  <span class="row-name">MyFreeStyle <span class="verified">&#10004;</span></span>
+                  <span class="row-time">now <span class="row-chev">&#8250;</span></span>
+                </div>
+                <div class="row-prev">Here&rsquo;s your voucher for a free* sensor, John</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-lead"></div>
+              <div class="row-avatar initial" style="background:#1d9e75;">FL</div>
+              <div class="row-main">
+                <div class="row-top"><span class="row-name">FreeStyle Libre Support</span><span class="row-time">9:02 AM <span class="row-chev">&#8250;</span></span></div>
+                <div class="row-prev">Your replacement sensor has shipped and arrives tomorrow.</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-lead"></div>
+              <div class="row-avatar initial" style="background:#E24B4A;">CV</div>
+              <div class="row-main">
+                <div class="row-top"><span class="row-name">CVS Pharmacy</span><span class="row-time">Yesterday <span class="row-chev">&#8250;</span></span></div>
+                <div class="row-prev">Your prescription is ready for pickup at your store.</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-lead"></div>
+              <div class="row-avatar initial" style="background:#7F77DD;">M</div>
+              <div class="row-main">
+                <div class="row-top"><span class="row-name">Mom</span><span class="row-time">Yesterday <span class="row-chev">&#8250;</span></span></div>
+                <div class="row-prev">Call me when you get a chance!</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-lead"></div>
+              <div class="row-avatar initial" style="background:#378ADD;">DC</div>
+              <div class="row-main">
+                <div class="row-top"><span class="row-name">Dr. Chen&rsquo;s Office</span><span class="row-time">Monday <span class="row-chev">&#8250;</span></span></div>
+                <div class="row-prev">Reminder: your appointment is Jun 20 at 2:30 PM.</div>
+              </div>
+            </div>
+
+          </div>
+          <div class="home-ind"><span></span></div>
+        </div>
+
+        <div class="view view-chat">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="icons"><span>&#9679;&#9679;&#9679;&#9679;&#9679;</span><span>&#128246;</span><span>&#128267;</span></span>
+          </div>
+          <div class="nav">
+            <span class="back" id="chatBack">&#8249;<span class="uc">Messages</span></span>
+            <span class="info">&#9432;</span>
+            <div class="avatar"><img src="MFS-Logo.png" alt="MyFreeStyle"></div>
+            <div class="name">MyFreeStyle <span class="verified">&#10004;</span> <span class="chev">&#8250;</span></div>
+            <div class="sub">Verified business &middot; RCS</div>
+          </div>
+          <div class="thread" id="thread">
+            <div class="stamp">Today 9:41 AM &middot; <b>Verified by carrier</b></div>
+            <div class="card">
+              <img class="card-media" src="Voucher.png" alt="FreeStyle Libre 3 Plus voucher">
+              <div class="body">
+                <div class="t">Here&rsquo;s your voucher for a free* sensor, John</div>
+                <div class="d">Save it to Apple Wallet so it&rsquo;s ready at the pharmacy. *Terms apply &middot; expires in 30 days.</div>
+                <div class="btns">
+                  <button class="btn-wallet" id="btn-wallet"><span class="apple">&#63743;</span> Add to Apple Wallet</button>
+                  <div class="btn-row">
+                    <button class="chip" id="btn-terms">View terms</button>
+                    <button class="chip" id="btn-support">Talk to support</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="composer">
+            <span class="plus">&#43;</span>
+            <div class="field">Text Message &middot; RCS</div>
+            <div class="send">&#8593;</div>
+          </div>
+          <div class="home-ind"><span></span></div>
+        </div>
+
+      </div>
+
+      <div class="pk-modal" id="pkModal">
+        <div class="pk-statusbar">
+          <span>9:41</span>
+          <span class="icons"><span>&#9679;&#9679;&#9679;&#9679;&#9679;</span><span>&#128246;</span><span>&#128267;</span></span>
+        </div>
+        <div class="pk-nav">
+          <button class="pk-cancel" id="pkCancel">Cancel</button>
+          <button class="pk-add" id="pkAdd">Add</button>
+        </div>
+        <div class="pk-passwrap">
+          <div class="pass-real">
+            <div class="pr-head">
+              <img class="pr-logo" src="FreeStyle-Logo.png" alt="FreeStyle">
+              <div class="pr-headfield"><div class="pr-flabel">Expires</div><div class="pr-fval">06/15/27</div></div>
+            </div>
+            <div class="pr-primary"><div class="pr-flabel">Offer</div><div class="pr-pval">Free 14-day sensor</div></div>
+            <div class="pr-fields">
+              <div><div class="pr-flabel">Member</div><div class="pr-fval">99994209893498</div></div>
+              <div><div class="pr-flabel">Group</div><div class="pr-fval">99994205</div></div>
+            </div>
+            <div class="pr-fields">
+              <div><div class="pr-flabel">RX BIN</div><div class="pr-fval">610020</div></div>
+              <div><div class="pr-flabel">PCN</div><div class="pr-fval">None</div></div>
+            </div>
+            <div class="pr-barcode"><div class="bc" id="bc"></div><div class="bc-num">99994209893498</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="reset" id="reset">&#8635; Reset demo</button>
+  </div>
+  <div class="caption">Full flow: Messages inbox &rarr; tap the unread MyFreeStyle message &rarr; voucher chat &rarr; <b>Add to Apple Wallet</b> presents the PassKit approval sheet.</div>
+
+<script>
+(function(){
+  var views = document.getElementById('views');
+  var rowMfs = document.getElementById('row-mfs');
+  var chatBack = document.getElementById('chatBack');
+  var thread = document.getElementById('thread');
+  var walletBtn = document.getElementById('btn-wallet');
+  var terms = document.getElementById('btn-terms');
+  var support = document.getElementById('btn-support');
+  var reset = document.getElementById('reset');
+  var modal = document.getElementById('pkModal');
+  var pkCancel = document.getElementById('pkCancel');
+  var pkAdd = document.getElementById('pkAdd');
+  var added = [];
+
+  function buildBarcode(){
+    var bc = document.getElementById('bc'); if(!bc) return; bc.innerHTML='';
+    var widths = [3,1,2,1,1,3,2,1,1,2,3,1,2,1,3,1,1,2,1,3,2,1,3,1,2,1,1,3,1,2,2,1,1,3,2,1,3,1,1,2,1,3,1,2,3,1,1,2,1,3,2,1];
+    for(var k=0;k<widths.length;k++){
+      var bar = document.createElement('i');
+      bar.style.width = widths[k] + 'px';
+      bar.style.background = (k % 2 === 0) ? '#111' : '#fff';
+      bc.appendChild(bar);
+    }
+  }
+  buildBarcode();
+
+  function el(html){ var d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+
+  function openChat(){
+    views.classList.add('show-chat');
+    rowMfs.classList.remove('unread');
+    var dot = rowMfs.querySelector('.row-dot'); if(dot) dot.style.visibility = 'hidden';
+  }
+  function goInbox(){ views.classList.remove('show-chat'); }
+
+  rowMfs.addEventListener('click', openChat);
+  chatBack.addEventListener('click', goInbox);
+
+  function openModal(){ if(!walletBtn.disabled) modal.classList.add('show'); }
+  function closeModal(){ modal.classList.remove('show'); }
+  walletBtn.addEventListener('click', openModal);
+  pkCancel.addEventListener('click', closeModal);
+
+  pkAdd.addEventListener('click', function(){
+    closeModal();
+    walletBtn.classList.add('added');
+    walletBtn.disabled = true;
+    walletBtn.innerHTML = '&#10003; Added to Apple Wallet';
+    setTimeout(function(){
+      var msg = el('<div class="recv">You&rsquo;re all set, John &mdash; your voucher is saved to Apple Wallet. Just show it at any participating pharmacy.</div>');
+      thread.appendChild(msg); added.push(msg);
+      thread.scrollTop = thread.scrollHeight;
+    }, 700);
+  });
+
+  terms.addEventListener('click', function(){ alert('Demo: opens FreeStyle Libre voucher terms & conditions.'); });
+  support.addEventListener('click', function(){ alert('Demo: dials the MyFreeStyle 7-day support line.'); });
+
+  reset.addEventListener('click', function(){
+    added.forEach(function(n){ n.remove(); }); added=[];
+    closeModal(); goInbox();
+    rowMfs.classList.add('unread');
+    var dot = rowMfs.querySelector('.row-dot'); if(dot) dot.style.visibility = 'visible';
+    walletBtn.classList.remove('added'); walletBtn.disabled=false;
+    walletBtn.innerHTML = '<span class="apple">&#63743;</span> Add to Apple Wallet';
+    thread.scrollTop = 0;
+  });
+})();
+</script>
+</body>
+</html>
